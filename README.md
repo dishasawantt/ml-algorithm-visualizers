@@ -29,6 +29,19 @@ Host on GitHub Pages — push to `main` and enable Pages from root.
 
 Vanilla HTML/CSS/JavaScript and React (UMD) for the RL pipeline demo. No build step required.
 
+## Consolidated From
+
+These standalone repos are archived; demos live in this monorepo:
+
+| Archived repo | Path in this repo |
+|---|---|
+| EpsilonGreedy | `bandits/epsilon-greedy/` |
+| UCB | `bandits/ucb/` |
+| LinearUCB | `bandits/linear-ucb/` |
+| RandomBaseline | `bandits/random-baseline/` |
+| DatasetRL | `reinforcement-learning/dataset-pipeline/` |
+| Intra-cluster-distances-in-hierarchical-clustering | `clustering/hierarchical-linkage/` |
+
 ## Author
 
 **Disha Sawant** — [GitHub](https://github.com/dishasawantt)
