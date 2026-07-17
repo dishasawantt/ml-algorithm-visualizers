@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Random Baseline - Academic Explainer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #f9fafb;
+            color: #111827;
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px 32px 120px;
+            min-height: calc(100vh - 80px);
+        }
+
+        .scene {
+            opacity: 0;
+            display: none;
+            text-align: center;
+            padding-top: 20px;
+        }
+
+        .scene.active {
+            opacity: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes barGrow {
+            from { width: 0%; }
+        }
+
+        .scene-title {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 40px;
+            color: #111827;
+        }
+
+        .wheel-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 32px 0;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin-bottom: 40px;
+        }
+
+        .wheel-svg {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 2px 8px rgba(0,0,0,0.1));
+            transition: transform 2.5s cubic-bezier(0.15, 0.85, 0.35, 1);
+        }
+
+        .wheel-slice {
+            stroke: #fff;
+            stroke-width: 2;
+        }
+
+        .pointer-container {
+            position: absolute;
+            top: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .pointer {
+            width: 0;
+            height: 0;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-top: 20px solid #111827;
+        }
+
+        .probability-label {
+            font-size: 16px;
+            color: #6b7280;
+            margin-bottom: 8px;
+        }
+
+        .probability-value {
+            font-size: 24px;
+            font-weight: 600;
+            color: #111827;
+            font-family: 'Fira Code', monospace;
+        }
+
+        .selected-indicator {
+            margin-top: 20px;
+            font-size: 16px;
+            color: #6b7280;
+            min-height: 24px;
+            font-family: 'Fira Code', monospace;
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin-top: 40px;
+        }
+
+        .info-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            color: #6b7280;
+        }
+
+        .info-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #d1d5db;
+        }
+
+        .comparison-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 48px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .comparison-panel {
+            text-align: center;
+        }
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #111827;
+            margin-bottom: 24px;
+        }
+
+        .mini-wheel {
+            width: 140px;
+            height: 140px;
+            margin: 0 auto 24px;
+            filter: drop-shadow(0 1px 4px rgba(0,0,0,0.08));
+        }
+
+        .bars-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .bar-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .bar-label {
+            font-size: 13px;
+            color: #6b7280;
+            min-width: 36px;
+            font-family: 'Fira Code', monospace;
+        }
+
+        .bar-track {
+            flex: 1;
+            height: 20px;
+            background: #f3f4f6;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .bar-fill.uniform {
+            width: 12.5%;
+            background: #9ca3af;
+        }
+
+        .bar-fill.learning {
+            background: #3b82f6;
+        }
+
+        .panel-caption {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #6b7280;
+            font-style: italic;
+        }
+
+        .summary-container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .summary-title {
+            font-size: 28px;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 32px;
+        }
+
+        .summary-content {
+            background: #fff;
+            border-radius: 12px;
+            padding: 40px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .summary-points {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .summary-point {
+            font-size: 18px;
+            color: #374151;
+            line-height: 1.6;
+            animation: slideUp 0.5s ease backwards;
+        }
+
+        .summary-divider {
+            width: 40px;
+            height: 1px;
+            background: #e5e7eb;
+            margin: 8px auto;
+        }
+
+        .summary-footer {
+            margin-top: 32px;
+            padding-top: 24px;
+            border-top: 1px solid #e5e7eb;
+            font-size: 15px;
+            color: #6b7280;
+            font-style: italic;
+            line-height: 1.8;
+        }
+
+        .nav-controls {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 16px;
+            background: #fff;
+            padding: 12px 24px;
+            border-radius: 50px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            z-index: 100;
+        }
+
+        .nav-btn {
+            background: #111827;
+            border: none;
+            color: white;
+            padding: 10px 24px;
+            border-radius: 50px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            font-size: 15px;
+        }
+
+        .nav-btn:hover:not(:disabled) { background: #374151; }
+        .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .progress-dots {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .progress-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #d1d5db;
+        }
+
+        .progress-dot.active {
+            background: #111827;
+            width: 24px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="scene active" id="scene0">
+            <h1 class="scene-title" style="font-size:32px;margin-bottom:8px;">📘 <strong style="color:#10b981;">Random Baseline</strong></h1>
+            <p style="font-size:16px;color:#1f2937;margin-bottom:20px;">Non-learning baseline policy — essential lower bound for algorithm evaluation</p>
+            
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;flex:1;max-width:1150px;margin:0 auto;width:100%;">
+                <div style="background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.1);text-align:left;display:flex;flex-direction:column;">
+                    <div style="font-size:12px;font-weight:700;color:#10b981;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Core Mechanism</div>
+                    <div style="color:#1f2937;line-height:1.6;font-size:14px;margin-bottom:16px;">Select each action with <strong>equal probability</strong>, regardless of observed rewards. No learning occurs — policy remains constant.</div>
+                    
+                    <div style="background:#f8fafc;border-radius:8px;padding:16px;border-left:4px solid #10b981;margin-bottom:16px;">
+                        <div style="font-family:'Fira Code',monospace;font-size:14px;color:#1f2937;">
+                            P(a) = <span style="color:#059669;">1/K</span> for all a ∈ {0...K-1}
+                        </div>
+                        <div style="font-size:12px;color:#6b7280;margin-top:8px;">K = 8 actions in our case</div>
+                    </div>
+                    
+                    <div style="font-size:12px;font-weight:700;color:#10b981;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;">Expected Behavior</div>
+                    <div style="font-size:14px;color:#1f2937;line-height:1.7;">
+                        Match Rate: 12.5% (1/8)<br>
+                        Action Distribution: Uniform<br>
+                        Learning: None
+                    </div>
+                </div>
+                
+                <div style="background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.1);text-align:left;display:flex;flex-direction:column;">
+                    <div style="font-size:12px;font-weight:700;color:#10b981;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Why Use It?</div>
+                    <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px;">
+                        <div style="display:flex;align-items:center;gap:12px;">
+                            <span style="background:#dbeafe;color:#1e3a8a;padding:6px 10px;border-radius:6px;font-size:12px;">📊</span>
+                            <span style="color:#1f2937;font-size:14px;">Establishes lower bound for comparison</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:12px;">
+                            <span style="background:#fef3c7;color:#78350f;padding:6px 10px;border-radius:6px;font-size:12px;">🧪</span>
+                            <span style="color:#1f2937;font-size:14px;">Ensures algorithms learn better than chance</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:12px;">
+                            <span style="background:#d1fae5;color:#065f46;padding:6px 10px;border-radius:6px;font-size:12px;">📈</span>
+                            <span style="color:#1f2937;font-size:14px;">Quantifies the "value of learning"</span>
+                        </div>
+                    </div>
+                    
+                    <div style="font-size:12px;font-weight:700;color:#10b981;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;">Expected Performance</div>
+                    <div style="background:#f3f4f6;border-radius:6px;padding:12px;font-size:14px;color:#1f2937;">
+                        E[reward] = (1/K) × Σμₐ<br>
+                        <span style="color:#6b7280;font-size:12px;">Average of all action means</span>
+                    </div>
+                </div>
+                
+                <div style="background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.1);text-align:left;display:flex;flex-direction:column;">
+                    <div style="font-size:12px;font-weight:700;color:#10b981;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Results from Experiments</div>
+                    <div style="font-size:14px;color:#1f2937;line-height:1.8;margin-bottom:16px;">
+                        <strong>Heuristic:</strong> reward 0.698<br>
+                        <strong>Mixed:</strong> reward 0.462<br>
+                        <strong>Random:</strong> reward <span style="color:#dc2626;font-weight:700;">-1.103</span>
+                    </div>
+                    
+                    <div style="font-size:12px;font-weight:700;color:#10b981;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;">Regret Behavior</div>
+                    <div style="background:#fef2f2;border-radius:6px;padding:12px;margin-bottom:16px;">
+                        <div style="font-family:'Fira Code',monospace;font-size:14px;color:#dc2626;">Regret = O(T) — Linear!</div>
+                        <div style="font-size:12px;color:#6b7280;margin-top:6px;">Grows indefinitely (no learning)</div>
+                    </div>
+                    
+                    <div style="font-size:12px;font-weight:700;color:#10b981;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Key Insight</div>
+                    <div style="font-size:14px;color:#1f2937;">Negative reward on Random dataset confirms learning algorithms genuinely improve over random selection.</div>
+                </div>
+            </div>
+            
+            <p style="color:#4b5563;font-size:14px;margin-top:20px;">Click <strong style="color:#111827;">Next</strong> to see how random selection works →</p>
+        </div>
+
+        <div class="scene" id="scene1">
+            <h1 class="scene-title">Random Baseline</h1>
+            
+            <div class="wheel-section">
+                <div class="wheel-container">
+                    <div class="pointer-container"><div class="pointer"></div></div>
+                    <svg class="wheel-svg" id="mainWheel" viewBox="0 0 300 300"></svg>
+                </div>
+
+                <div class="probability-label">Uniform probability distribution</div>
+                <div class="probability-value">P(a) = 1/8 = 0.125</div>
+                <div class="selected-indicator" id="selectedAction"></div>
+            </div>
+
+            <div class="info-panel">
+                <div class="info-label"><div class="info-dot"></div>No Q-values</div>
+                <div class="info-label"><div class="info-dot"></div>No updates</div>
+                <div class="info-label"><div class="info-dot"></div>No state or context</div>
+            </div>
+        </div>
+
+        <div class="scene" id="scene2">
+            <h1 class="scene-title">Comparison with Learning Algorithms</h1>
+            
+            <div class="comparison-layout">
+                <div class="comparison-panel">
+                    <div class="panel-title">Random Baseline</div>
+                    <svg class="mini-wheel" id="randomWheel" viewBox="0 0 140 140"></svg>
+                    <div class="bars-container" id="randomBars"></div>
+                    <div class="panel-caption">Probabilities remain constant</div>
+                </div>
+
+                <div class="comparison-panel">
+                    <div class="panel-title">Learning Algorithm</div>
+                    <svg class="mini-wheel" id="learningWheel" viewBox="0 0 140 140"></svg>
+                    <div class="bars-container" id="learningBars"></div>
+                    <div class="panel-caption">Estimates adapt over time</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="scene" id="scene3">
+            <div class="summary-container">
+                <h1 class="summary-title">Random Baseline</h1>
+                
+                <div class="summary-content">
+                    <div class="summary-points">
+                        <div class="summary-point">No learning mechanism</div>
+                        <div class="summary-divider"></div>
+                        <div class="summary-point">Uniform probability across all actions</div>
+                        <div class="summary-divider"></div>
+                        <div class="summary-point">Reference for evaluating bandit algorithms</div>
+                    </div>
+                    
+                    <div class="summary-footer">
+                        The random baseline provides a performance benchmark:<br>
+                        any algorithm that cannot outperform random selection<br>
+                        has failed to extract meaningful signal from the data.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-controls">
+            <button class="nav-btn" id="prevBtn" onclick="previousScene()">← Previous</button>
+            <div class="progress-dots" id="progressDots"></div>
+            <button class="nav-btn" id="nextBtn" onclick="nextScene()">Next →</button>
+        </div>
+    </div>
+
+    <script>
+        const COLORS = ['#a7f3d0','#c7d2fe','#fed7aa','#bae6fd','#fef08a','#fecdd3','#bbf7d0','#e9d5ff'];
+        const NUM_ACTIONS = 8;
+        let currentScene = 0;
+        const totalScenes = 4;
+        let currentRotation = 0;
+
+        function init() {
+            createWheel('mainWheel', 300, 140);
+            createWheel('randomWheel', 140, 65);
+            createWheel('learningWheel', 140, 65);
+            createBars();
+            createProgressDots();
+            updateNavigation();
+            setInterval(() => { if (currentScene === 1) spinWheel(); }, 3000);
+            setTimeout(spinWheel, 500);
+        }
+
+        function createWheel(id, size, radius) {
+            const svg = document.getElementById(id);
+            if (!svg) return;
+            const cx = size / 2, cy = size / 2;
+            
+            for (let i = 0; i < NUM_ACTIONS; i++) {
+                const start = i * 45 - 90, end = (i + 1) * 45 - 90;
+                const s = start * Math.PI / 180, e = end * Math.PI / 180;
+                const x1 = cx + radius * Math.cos(s), y1 = cy + radius * Math.sin(s);
+                const x2 = cx + radius * Math.cos(e), y2 = cy + radius * Math.sin(e);
+                
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', `M ${cx},${cy} L ${x1},${y1} A ${radius},${radius} 0 0,1 ${x2},${y2} Z`);
+                path.setAttribute('fill', COLORS[i]);
+                path.setAttribute('class', 'wheel-slice');
+                svg.appendChild(path);
+            }
+        }
+
+        function createBars() {
+            const randomC = document.getElementById('randomBars');
+            const learningC = document.getElementById('learningBars');
+            const values = [10, 22, 8, 32, 12, 28, 18, 8];
+
+            for (let i = 0; i < NUM_ACTIONS; i++) {
+                randomC.innerHTML += `<div class="bar-row"><div class="bar-label">A${i + 1}</div><div class="bar-track"><div class="bar-fill uniform"></div></div></div>`;
+                learningC.innerHTML += `<div class="bar-row"><div class="bar-label">A${i + 1}</div><div class="bar-track"><div class="bar-fill learning" style="width:0%" data-target="${values[i]}"></div></div></div>`;
+            }
+        }
+
+        function spinWheel() {
+            const wheel = document.getElementById('mainWheel');
+            currentRotation += 720 + Math.random() * 360;
+            wheel.style.transform = `rotate(${currentRotation}deg)`;
+            
+            setTimeout(() => {
+                const idx = Math.floor((360 - (currentRotation % 360) + 22.5) / 45) % NUM_ACTIONS;
+                document.getElementById('selectedAction').textContent = `Action ${idx + 1} selected`;
+            }, 2000);
+        }
+
+        function animateScene2() {
+            document.querySelectorAll('#learningBars .bar-fill.learning').forEach((bar, i) => {
+                setTimeout(() => { bar.style.width = bar.dataset.target + '%'; }, i * 80);
+            });
+        }
+
+        function createProgressDots() {
+            const c = document.getElementById('progressDots');
+            for (let i = 0; i < totalScenes; i++) {
+                const d = document.createElement('div');
+                d.className = 'progress-dot' + (i === currentScene ? ' active' : '');
+                c.appendChild(d);
+            }
+        }
+
+        function nextScene() {
+            if (currentScene < totalScenes - 1) {
+                document.getElementById(`scene${currentScene}`).classList.remove('active');
+                currentScene++;
+                document.getElementById(`scene${currentScene}`).classList.add('active');
+                updateNavigation();
+                window.scrollTo(0, 0);
+                if (currentScene === 2) setTimeout(animateScene2, 200);
+            }
+        }
+
+        function previousScene() {
+            if (currentScene > 0) {
+                document.getElementById(`scene${currentScene}`).classList.remove('active');
+                currentScene--;
+                document.getElementById(`scene${currentScene}`).classList.add('active');
+                updateNavigation();
+                window.scrollTo(0, 0);
+            }
+        }
+
+        function updateNavigation() {
+            document.getElementById('prevBtn').disabled = currentScene === 0;
+            document.getElementById('nextBtn').disabled = currentScene === totalScenes - 1;
+            document.querySelectorAll('.progress-dot').forEach((d, i) => d.classList.toggle('active', i === currentScene));
+        }
+
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>

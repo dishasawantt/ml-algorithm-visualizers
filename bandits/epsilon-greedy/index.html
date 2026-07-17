@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ε-Greedy Algorithm - Light Explainer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #f9fafb;
+            color: #111827;
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: 1100px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 20px 32px 120px;
+            min-height: calc(100vh - 80px);
+        }
+
+        .scene {
+            opacity: 0;
+            display: none;
+            width: 100%;
+            text-align: center;
+            padding-top: 20px;
+        }
+
+        .scene.active {
+            opacity: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes softPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+            50% { box-shadow: 0 0 0 8px rgba(59, 130, 246, 0.2); }
+        }
+
+        @keyframes goldPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+            50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0.2); }
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            60% { transform: scale(1.05); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes rewardBounce {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .scene-title {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            color: #111827;
+            line-height: 1.3;
+        }
+
+        .scene-title strong {
+            color: #4f46e5;
+        }
+
+        .info-text {
+            font-size: 18px;
+            color: #4b5563;
+            line-height: 1.7;
+            margin: 0 auto 24px;
+            max-width: 700px;
+        }
+
+        .info-text strong {
+            color: #111827;
+            font-weight: 600;
+        }
+
+        .info-text.small {
+            font-size: 15px;
+            color: #6b7280;
+            margin-top: 20px;
+        }
+
+        .actions-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin: 24px auto;
+            padding: 20px;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            max-width: 800px;
+        }
+
+        .action-bar {
+            background: #f3f4f6;
+            border-radius: 10px;
+            padding: 16px 12px;
+            text-align: center;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .action-bar:hover {
+            background: #e5e7eb;
+        }
+
+        .action-bar.exploring {
+            border-color: #3b82f6;
+            background: #eff6ff;
+            transform: translateY(-4px) scale(1.03);
+            animation: softPulse 1s ease-in-out infinite;
+        }
+
+        .action-bar.exploiting {
+            border-color: #f59e0b;
+            background: #fffbeb;
+            transform: translateY(-4px) scale(1.03);
+            animation: goldPulse 1s ease-in-out infinite;
+        }
+
+        .action-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #6b7280;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .action-value {
+            font-family: 'Fira Code', monospace;
+            font-size: 22px;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .value-bar {
+            width: 100%;
+            height: 6px;
+            background: #e5e7eb;
+            border-radius: 3px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .value-bar-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.6s ease;
+        }
+
+        .probability-section {
+            display: flex;
+            gap: 24px;
+            justify-content: center;
+            margin: 24px 0;
+        }
+
+        .prob-box {
+            background: #fff;
+            border-radius: 12px;
+            padding: 24px 36px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            text-align: center;
+            border: 2px solid transparent;
+        }
+
+        .prob-box.explore {
+            border-color: #3b82f6;
+        }
+
+        .prob-box.exploit {
+            border-color: #f59e0b;
+        }
+
+        .prob-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #6b7280;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .prob-value {
+            font-size: 40px;
+            font-weight: 600;
+            font-family: 'Fira Code', monospace;
+            line-height: 1.2;
+        }
+
+        .prob-box.explore .prob-value { color: #3b82f6; }
+        .prob-box.exploit .prob-value { color: #f59e0b; }
+
+        .prob-description {
+            font-size: 14px;
+            color: #6b7280;
+            margin-top: 8px;
+        }
+
+        .decision-flow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin: 24px 0;
+            flex-wrap: wrap;
+        }
+
+        .flow-step {
+            background: #fff;
+            border-radius: 8px;
+            padding: 12px 20px;
+            font-weight: 500;
+            font-size: 15px;
+            color: #374151;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border: 2px solid #e5e7eb;
+        }
+
+        .flow-step.active {
+            transform: translateY(-4px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .flow-step.explore-active {
+            border-color: #3b82f6;
+            color: #3b82f6;
+            background: #eff6ff;
+        }
+
+        .flow-step.exploit-active {
+            border-color: #f59e0b;
+            color: #f59e0b;
+            background: #fffbeb;
+        }
+
+        .arrow {
+            font-size: 20px;
+            color: #9ca3af;
+        }
+
+        .update-panel {
+            background: #fff;
+            border-radius: 12px;
+            padding: 28px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin: 24px auto;
+            max-width: 600px;
+        }
+
+        .reward-display {
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .reward-value {
+            font-size: 48px;
+            font-weight: 600;
+            font-family: 'Fira Code', monospace;
+            color: #10b981;
+            animation: rewardBounce 0.6s ease;
+        }
+
+        .formula-box {
+            background: #f3f4f6;
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin: 16px 0;
+            border-left: 4px solid #4f46e5;
+        }
+
+        .formula {
+            font-family: 'Fira Code', monospace;
+            font-size: 16px;
+            color: #374151;
+        }
+
+        .update-result {
+            font-size: 17px;
+            margin-top: 16px;
+            color: #4b5563;
+        }
+
+        .update-result strong {
+            color: #10b981;
+        }
+
+        .historical-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin: 16px auto;
+            padding: 20px;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            max-width: 600px;
+        }
+
+        .history-item {
+            background: #fef3c7;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            animation: slideUp 0.5s ease backwards;
+        }
+
+        .history-label {
+            font-size: 11px;
+            color: #92400e;
+            font-weight: 600;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+        }
+
+        .history-value {
+            font-family: 'Fira Code', monospace;
+            font-size: 18px;
+            color: #b45309;
+            font-weight: 600;
+        }
+
+        .slider-section {
+            background: #fff;
+            border-radius: 12px;
+            padding: 28px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin: 24px auto;
+            max-width: 700px;
+        }
+
+        .epsilon-value-display {
+            text-align: center;
+            font-size: 40px;
+            font-family: 'Fira Code', monospace;
+            color: #4f46e5;
+            margin: 16px 0;
+        }
+
+        .epsilon-value-display span {
+            font-size: 18px;
+            color: #6b7280;
+        }
+
+        .slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: #e5e7eb;
+            margin: 20px 0;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #4f46e5;
+            cursor: pointer;
+            border: 3px solid #fff;
+            box-shadow: 0 2px 8px rgba(79,70,229,0.4);
+        }
+
+        .slider-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #6b7280;
+        }
+
+        .behavior-chart {
+            max-width: 600px;
+            margin: 20px auto 0;
+        }
+
+        .chart-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #6b7280;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .chart-bars {
+            height: 140px;
+            display: flex;
+            align-items: flex-end;
+            gap: 2px;
+            padding: 12px;
+            background: #f3f4f6;
+            border-radius: 8px;
+        }
+
+        .chart-bar {
+            flex: 1;
+            border-radius: 2px 2px 0 0;
+            transition: height 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            min-height: 3%;
+        }
+
+        .chart-bar.explore { background: #3b82f6; }
+        .chart-bar.exploit { background: #f59e0b; }
+
+        .chart-legend {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            margin-top: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: #4b5563;
+        }
+
+        .legend-color {
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+        }
+
+        .nav-controls {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 16px;
+            background: #fff;
+            padding: 12px 24px;
+            border-radius: 50px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            z-index: 100;
+        }
+
+        .nav-btn {
+            background: #4f46e5;
+            border: none;
+            color: white;
+            padding: 10px 24px;
+            border-radius: 50px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            font-size: 15px;
+            transition: all 0.2s ease;
+        }
+
+        .nav-btn:hover:not(:disabled) {
+            background: #4338ca;
+        }
+
+        .nav-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .progress-dots {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .progress-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #d1d5db;
+        }
+
+        .progress-dot.active {
+            background: #4f46e5;
+            width: 24px;
+            border-radius: 4px;
+        }
+
+        .section-header {
+            font-size: 13px;
+            font-weight: 600;
+            color: #6b7280;
+            margin: 20px 0 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="scene active" id="scene0">
+            <h1 class="scene-title" style="font-size:32px;margin-bottom:8px;">📘 <strong>ε-Greedy Algorithm</strong></h1>
+            <p class="info-text" style="font-size:16px;margin-bottom:20px;color:#1f2937;">Value-based action selection for multi-armed bandit problems — balances exploration and exploitation</p>
+            
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;flex:1;max-width:1150px;margin:0 auto;width:100%;">
+                <div style="background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.1);text-align:left;display:flex;flex-direction:column;">
+                    <div style="font-size:12px;font-weight:700;color:#4f46e5;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Core Mechanism</div>
+                    <div style="color:#1f2937;line-height:1.6;font-size:14px;margin-bottom:16px;">With probability <strong>ε</strong>, explore by selecting random action. With probability <strong>(1-ε)</strong>, exploit by selecting action with highest estimated value.</div>
+                    
+                    <div style="background:#f8fafc;border-radius:8px;padding:16px;border-left:4px solid #4f46e5;margin-bottom:16px;">
+                        <div style="font-family:'Fira Code',monospace;font-size:14px;color:#1f2937;line-height:1.8;">
+                            a = <span style="color:#d97706;">argmax Q(a)</span> prob <span style="color:#2563eb;">1-ε</span><br>
+                            a = <span style="color:#059669;">random()</span> prob <span style="color:#2563eb;">ε</span>
+                        </div>
+                    </div>
+                    
+                    <div style="font-size:12px;font-weight:700;color:#4f46e5;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Q-Value Update</div>
+                    <div style="background:#f3f4f6;border-radius:6px;padding:12px;font-family:'Fira Code',monospace;font-size:14px;color:#1f2937;">
+                        Q(a) ← Q(a) + α×(r - Q(a))
+                    </div>
+                </div>
+                
+                <div style="background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.1);text-align:left;display:flex;flex-direction:column;">
+                    <div style="font-size:12px;font-weight:700;color:#4f46e5;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Key Parameters</div>
+                    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">
+                        <span style="background:#dbeafe;color:#1e3a8a;padding:10px 14px;border-radius:6px;font-size:14px;"><strong>ε</strong> — Exploration rate (0.01-0.5)</span>
+                        <span style="background:#fef3c7;color:#78350f;padding:10px 14px;border-radius:6px;font-size:14px;"><strong>Q(a)</strong> — Action value estimates</span>
+                        <span style="background:#d1fae5;color:#065f46;padding:10px 14px;border-radius:6px;font-size:14px;"><strong>N(a)</strong> — Selection counts</span>
+                    </div>
+                    
+                    <div style="font-size:12px;font-weight:700;color:#4f46e5;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;">Epsilon Values</div>
+                    <div style="font-size:14px;color:#1f2937;line-height:1.7;">
+                        <strong>0.01</strong>: Minimal explore (best after warm-start)<br>
+                        <strong>0.10</strong>: Default balanced<br>
+                        <strong>0.50</strong>: High exploration
+                    </div>
+                </div>
+                
+                <div style="background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.1);text-align:left;display:flex;flex-direction:column;">
+                    <div style="font-size:12px;font-weight:700;color:#4f46e5;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Strengths</div>
+                    <div style="font-size:14px;color:#1f2937;line-height:1.8;margin-bottom:16px;">
+                        ✓ Simple to implement<br>
+                        ✓ Easy to tune (one parameter)<br>
+                        ✓ Guaranteed exploration<br>
+                        ✓ Works well with warm-start
+                    </div>
+                    
+                    <div style="font-size:12px;font-weight:700;color:#4f46e5;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;">Weaknesses</div>
+                    <div style="font-size:14px;color:#1f2937;line-height:1.8;margin-bottom:16px;">
+                        ✗ Fixed exploration rate<br>
+                        ✗ No context awareness<br>
+                        ✗ Explores uniformly (not targeted)
+                    </div>
+                    
+                    <div style="font-size:12px;font-weight:700;color:#4f46e5;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Use Cases</div>
+                    <div style="font-size:14px;color:#1f2937;">A/B testing, recommendations, clinical trials</div>
+                </div>
+            </div>
+            
+            <p style="color:#4b5563;font-size:14px;margin-top:20px;">Click <strong style="color:#111827;">Next</strong> to see how the algorithm works step by step →</p>
+        </div>
+
+        <div class="scene" id="scene1">
+            <h1 class="scene-title">The <strong>ε-Greedy</strong> Algorithm</h1>
+            <p class="info-text">
+                A simple yet powerful approach to balancing <strong>exploration</strong> and <strong>exploitation</strong> 
+                in multi-armed bandit problems. Choose between 8 actions with uncertain rewards.
+            </p>
+            <div class="actions-container" id="actionsScene1"></div>
+            <p class="info-text small">Each action has an unknown true reward. How do we learn which is best?</p>
+        </div>
+
+        <div class="scene" id="scene2">
+            <h1 class="scene-title"><strong>Q-Values:</strong> Estimated Rewards</h1>
+            <p class="info-text">
+                We maintain Q(a) for each action a, representing our current estimate of its expected reward.
+                Higher Q-values suggest better actions.
+            </p>
+            <div class="actions-container" id="actionsScene2"></div>
+            <p class="info-text small">The <strong style="color:#f59e0b;">golden highlight</strong> shows the action with the highest Q-value.</p>
+        </div>
+
+        <div class="scene" id="scene3">
+            <h1 class="scene-title">The <strong>ε Decision</strong></h1>
+            <div class="probability-section">
+                <div class="prob-box explore">
+                    <div class="prob-label">Explore</div>
+                    <div class="prob-value" id="epsilonDisplay">0.10</div>
+                    <div class="prob-description">Random action</div>
+                </div>
+                <div class="prob-box exploit">
+                    <div class="prob-label">Exploit</div>
+                    <div class="prob-value" id="oneMinusEpsilonDisplay">0.90</div>
+                    <div class="prob-description">Best known action</div>
+                </div>
+            </div>
+            <p class="info-text">
+                With probability <strong>ε</strong>, we explore by choosing a random action.
+                With probability <strong>1−ε</strong>, we exploit by choosing the action with highest Q-value.
+            </p>
+            <div class="decision-flow" id="decisionFlow">
+                <div class="flow-step" id="step1">Generate Random</div>
+                <span class="arrow">→</span>
+                <div class="flow-step" id="step2">Random &lt; ε ?</div>
+                <span class="arrow">→</span>
+                <div class="flow-step" id="step3">Choose Action</div>
+            </div>
+            <div class="actions-container" id="actionsScene3"></div>
+        </div>
+
+        <div class="scene" id="scene4">
+            <h1 class="scene-title"><strong>Incremental</strong> Q-Value Updates</h1>
+            <p class="info-text">
+                After taking an action and receiving a reward, we update our Q-value estimate using an incremental formula.
+            </p>
+            <div class="update-panel">
+                <div style="color:#6b7280; font-size:17px; margin-bottom:20px;">
+                    Selected: <strong id="selectedAction" style="color:#4f46e5;">Action 3</strong>
+                </div>
+                <div class="reward-display">
+                    <div style="font-size:14px; color:#6b7280; margin-bottom:8px;">Received Reward</div>
+                    <div class="reward-value" id="rewardValue">+7.8</div>
+                </div>
+                <div class="formula-box">
+                    <div class="formula">Q<sub>new</sub>(a) = Q<sub>old</sub>(a) + α × [Reward − Q<sub>old</sub>(a)]</div>
+                </div>
+                <div class="update-result" id="updateResult"></div>
+            </div>
+            <div class="actions-container" id="actionsScene4"></div>
+        </div>
+
+        <div class="scene" id="scene5">
+            <h1 class="scene-title"><strong>Warm Start</strong> Strategy</h1>
+            <p class="info-text">
+                Instead of initializing all Q-values at zero, we can use historical data to start with informed estimates,
+                accelerating the learning process.
+            </p>
+            <div class="section-header">Historical Averages</div>
+            <div class="historical-grid" id="historicalGrid"></div>
+            <div class="section-header">Initial Q-Values</div>
+            <div class="actions-container" id="actionsScene5"></div>
+        </div>
+
+        <div class="scene" id="scene6">
+            <h1 class="scene-title">Adjusting <strong>ε</strong></h1>
+            <p class="info-text">
+                Explore how different ε values affect the balance between exploration and exploitation.
+            </p>
+            <div class="slider-section">
+                <div class="epsilon-value-display">
+                    <span>ε = </span><span id="currentEpsilon">0.10</span>
+                </div>
+                <input type="range" min="0" max="100" value="10" class="slider" id="epsilonSlider">
+                <div class="slider-labels">
+                    <span>Pure Exploit (0.00)</span>
+                    <span>Balanced</span>
+                    <span>Pure Explore (1.00)</span>
+                </div>
+                <div class="behavior-chart">
+                    <div class="chart-title">100 Simulated Actions</div>
+                    <div class="chart-bars" id="behaviorChart"></div>
+                    <div class="chart-legend">
+                        <div class="legend-item">
+                            <div class="legend-color" style="background:#3b82f6;"></div>
+                            <span>Explore</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color" style="background:#f59e0b;"></div>
+                            <span>Exploit</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-controls">
+            <button class="nav-btn" id="prevBtn" onclick="previousScene()">← Previous</button>
+            <div class="progress-dots" id="progressDots"></div>
+            <button class="nav-btn" id="nextBtn" onclick="nextScene()">Next →</button>
+        </div>
+    </div>
+
+    <script>
+        const NUM_ACTIONS = 8;
+        const COLORS = ['#ec4899','#3b82f6','#10b981','#f59e0b','#8b5cf6','#ef4444','#14b8a6','#f97316'];
+
+        let currentScene = 0;
+        const totalScenes = 7;
+        let qValues = [];
+        let historicalValues = [];
+        let animationIntervals = [];
+
+        function init() {
+            qValues = Array.from({ length: NUM_ACTIONS }, () => (Math.random() * 6 + 3).toFixed(1));
+            historicalValues = Array.from({ length: NUM_ACTIONS }, () => (Math.random() * 5 + 4).toFixed(1));
+            
+            createActionBars('actionsScene1', qValues, false);
+            createActionBars('actionsScene2', qValues, true);
+            createActionBars('actionsScene3', qValues, true);
+            createActionBars('actionsScene4', qValues, true);
+            createActionBars('actionsScene5', historicalValues, true);
+            createHistoricalDisplay();
+            createProgressDots();
+            updateBehaviorChart(0.1);
+            startSceneAnimations();
+        }
+
+        function createActionBars(containerId, values, showBars) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = '';
+            const maxValue = Math.max(...values.map(v => parseFloat(v)));
+            
+            values.forEach((value, index) => {
+                const bar = document.createElement('div');
+                bar.className = 'action-bar';
+                const isMax = parseFloat(value) === maxValue && showBars;
+                
+                bar.innerHTML = `
+                    <div class="action-label">Action ${index + 1}</div>
+                    <div class="action-value">${value}</div>
+                    ${showBars ? `<div class="value-bar"><div class="value-bar-fill" style="width:${(parseFloat(value)/10)*100}%;background:${COLORS[index]};"></div></div>` : ''}
+                `;
+                
+                if (isMax) setTimeout(() => bar.classList.add('exploiting'), 500);
+                container.appendChild(bar);
+            });
+        }
+
+        function createHistoricalDisplay() {
+            const grid = document.getElementById('historicalGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            historicalValues.forEach((value, index) => {
+                const item = document.createElement('div');
+                item.className = 'history-item';
+                item.style.animationDelay = `${index * 0.08}s`;
+                item.innerHTML = `<div class="history-label">Action ${index + 1}</div><div class="history-value">${value}</div>`;
+                grid.appendChild(item);
+            });
+        }
+
+        function createProgressDots() {
+            const container = document.getElementById('progressDots');
+            container.innerHTML = '';
+            for (let i = 0; i < totalScenes; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'progress-dot' + (i === currentScene ? ' active' : '');
+                container.appendChild(dot);
+            }
+        }
+
+        function nextScene() {
+            if (currentScene < totalScenes - 1) {
+                stopSceneAnimations();
+                document.getElementById(`scene${currentScene}`).classList.remove('active');
+                currentScene++;
+                document.getElementById(`scene${currentScene}`).classList.add('active');
+                updateNavigation();
+                window.scrollTo(0, 0);
+                startSceneAnimations();
+            }
+        }
+
+        function previousScene() {
+            if (currentScene > 0) {
+                stopSceneAnimations();
+                document.getElementById(`scene${currentScene}`).classList.remove('active');
+                currentScene--;
+                document.getElementById(`scene${currentScene}`).classList.add('active');
+                updateNavigation();
+                window.scrollTo(0, 0);
+                startSceneAnimations();
+            }
+        }
+
+        function updateNavigation() {
+            document.getElementById('prevBtn').disabled = currentScene === 0;
+            document.getElementById('nextBtn').disabled = currentScene === totalScenes - 1;
+            document.querySelectorAll('.progress-dot').forEach((dot, i) => dot.classList.toggle('active', i === currentScene));
+        }
+
+        function stopSceneAnimations() {
+            animationIntervals.forEach(i => clearInterval(i));
+            animationIntervals = [];
+        }
+
+        function startSceneAnimations() {
+            if (currentScene === 3) animateDecisionFlow();
+            else if (currentScene === 4) animateUpdate();
+        }
+
+        function animateDecisionFlow() {
+            function run() {
+                const steps = ['step1','step2','step3'];
+                const bars = document.querySelectorAll('#actionsScene3 .action-bar');
+                steps.forEach(id => document.getElementById(id).classList.remove('active','explore-active','exploit-active'));
+                bars.forEach(bar => bar.classList.remove('exploring','exploiting'));
+                
+                let delay = 0;
+                steps.forEach((id, idx) => {
+                    setTimeout(() => {
+                        document.getElementById(id).classList.add('active');
+                        if (idx === 1) {
+                            const isExplore = Math.random() < 0.1;
+                            document.getElementById(id).classList.add(isExplore ? 'explore-active' : 'exploit-active');
+                            setTimeout(() => {
+                                if (isExplore) bars[Math.floor(Math.random()*NUM_ACTIONS)].classList.add('exploring');
+                                else bars[qValues.indexOf(Math.max(...qValues.map(v=>parseFloat(v))).toFixed(1))].classList.add('exploiting');
+                            }, 400);
+                        }
+                    }, delay);
+                    delay += 500;
+                });
+            }
+            run();
+            animationIntervals.push(setInterval(run, 2500));
+        }
+
+        function animateUpdate() {
+            function run() {
+                const idx = Math.floor(Math.random()*NUM_ACTIONS);
+                const reward = (Math.random()*4+5).toFixed(1);
+                const oldQ = parseFloat(qValues[idx]);
+                const newQ = (oldQ + 0.1*(parseFloat(reward)-oldQ)).toFixed(1);
+                
+                document.getElementById('selectedAction').textContent = `Action ${idx+1}`;
+                document.getElementById('selectedAction').style.color = COLORS[idx];
+                document.getElementById('rewardValue').textContent = `+${reward}`;
+                document.getElementById('rewardValue').style.color = COLORS[idx];
+                
+                setTimeout(() => {
+                    document.getElementById('updateResult').innerHTML = `Q(Action ${idx+1}): ${oldQ} → <strong>${newQ}</strong>`;
+                    const bars = document.querySelectorAll('#actionsScene4 .action-bar');
+                    bars[idx].querySelector('.action-value').textContent = newQ;
+                    bars[idx].querySelector('.value-bar-fill').style.width = `${(parseFloat(newQ)/10)*100}%`;
+                    bars[idx].classList.add('exploiting');
+                    setTimeout(() => bars[idx].classList.remove('exploiting'), 600);
+                }, 600);
+            }
+            run();
+            animationIntervals.push(setInterval(run, 3000));
+        }
+
+        function updateBehaviorChart(epsilon) {
+            const chart = document.getElementById('behaviorChart');
+            if (!chart) return;
+            chart.innerHTML = '';
+            for (let i = 0; i < 60; i++) {
+                const bar = document.createElement('div');
+                bar.className = 'chart-bar ' + (Math.random() < epsilon ? 'explore' : 'exploit');
+                setTimeout(() => { bar.style.height = `${30 + Math.random()*70}%`; }, i*5);
+                chart.appendChild(bar);
+            }
+        }
+
+        document.getElementById('epsilonSlider').addEventListener('input', e => {
+            const val = e.target.value / 100;
+            document.getElementById('currentEpsilon').textContent = val.toFixed(2);
+            updateBehaviorChart(val);
+        });
+
+        window.addEventListener('load', () => { init(); updateNavigation(); });
+    </script>
+</body>
+</html>

@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linear UCB Contextual Bandit Explainer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #f9fafb;
+            color: #111827;
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px 32px 140px;
+            min-height: calc(100vh - 80px);
+        }
+
+        .scene {
+            opacity: 0;
+            display: none;
+            text-align: center;
+            padding-top: 20px;
+        }
+
+        .scene.active {
+            opacity: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes breathe {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 30px rgba(124,58,237,0.2); }
+            50% { transform: translate(-50%, -50%) scale(1.03); box-shadow: 0 0 50px rgba(124,58,237,0.35); }
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8); }
+            60% { transform: scale(1.05); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        @keyframes flowDot {
+            0% { opacity: 0; transform: translateY(-15px) scale(0); }
+            30% { opacity: 1; transform: translateY(0) scale(1); }
+            70% { opacity: 1; }
+            100% { opacity: 0; transform: translateY(15px) scale(0); }
+        }
+
+        @keyframes cellPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .scene-title {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #111827;
+        }
+
+        .subtitle {
+            font-size: 18px;
+            color: #4b5563;
+            margin-bottom: 32px;
+            line-height: 1.6;
+        }
+
+        .info-text {
+            font-size: 17px;
+            color: #4b5563;
+            line-height: 1.7;
+            margin: 16px auto;
+            max-width: 700px;
+        }
+
+        .info-text strong { color: #111827; font-weight: 600; }
+
+        .patient-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin: 32px auto;
+        }
+
+        .avatar-area {
+            position: relative;
+            width: 380px;
+            height: 380px;
+            margin: 0 auto 32px;
+        }
+
+        .avatar-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100px;
+            height: 100px;
+            background: linear-gradient(135deg, #7c3aed15, #8b5cf615);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            border: 2px solid #7c3aed30;
+            animation: breathe 3s ease-in-out infinite;
+        }
+
+        .feature-bubble {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            background: #fff;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            border: 1px solid #e5e7eb;
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(0.8);
+            transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .feature-bubble.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .feature-bubble:hover {
+            transform: translate(-50%, -50%) scale(1.1);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+
+        .feature-emoji { font-size: 24px; margin-bottom: 2px; }
+        .feature-label { font-size: 11px; font-weight: 600; color: #6b7280; }
+
+        .context-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 24px 32px 28px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .context-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #7c3aed;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 16px;
+        }
+
+        .context-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .context-item {
+            background: #f3f4f6;
+            padding: 12px 16px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            opacity: 0;
+            transform: translateX(-15px);
+            transition: all 0.4s ease;
+        }
+
+        .context-item.show {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .context-label { font-size: 15px; color: #4b5563; flex: 1; }
+        .context-value { font-size: 15px; font-weight: 700; color: #7c3aed; font-family: 'Fira Code', monospace; margin-left: 12px; }
+
+        .context-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: #fff;
+            border: 2px solid #7c3aed;
+            border-radius: 50px;
+            padding: 12px 24px;
+            margin-bottom: 32px;
+        }
+
+        .pill-icon { font-size: 18px; }
+        .pill-text { font-size: 15px; font-weight: 700; color: #7c3aed; }
+
+        .treatments-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .treatment-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border: 2px solid #e5e7eb;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .treatment-card.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .treatment-card.selected {
+            border-color: #7c3aed;
+            box-shadow: 0 4px 12px rgba(124,58,237,0.2);
+        }
+
+        .treatment-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: #111827;
+            margin-bottom: 16px;
+            min-height: 40px;
+        }
+
+        .reward-viz {
+            height: 140px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 14px;
+            position: relative;
+            padding: 0 20px;
+        }
+
+        .bar-column {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+        }
+
+        .bar-value {
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            font-family: 'Fira Code', monospace;
+        }
+
+        .confidence-bar {
+            width: 100%;
+            border-radius: 6px 6px 0 0;
+            background: linear-gradient(180deg, #3b82f6, #60a5fa);
+        }
+
+        .reward-bar {
+            width: 100%;
+            background: linear-gradient(180deg, #f59e0b, #fbbf24);
+            border-radius: 0 0 6px 6px;
+        }
+
+        .bar-label-small {
+            font-size: 10px;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+
+        .ucb-badge {
+            background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+            color: #fff;
+            padding: 10px 16px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+        }
+
+        .ucb-value { font-size: 18px; font-weight: 700; font-family: 'Fira Code', monospace; }
+        .ucb-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.9; }
+
+        .micro-labels {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            padding-top: 12px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .micro-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #6b7280;
+        }
+
+        .label-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+        }
+
+        .label-dot.gold { background: #f59e0b; }
+        .label-dot.blue { background: #3b82f6; }
+
+        .micro-labels {
+            font-size: 11px;
+        }
+
+        .matrix-section {
+            display: flex;
+            gap: 32px;
+            justify-content: center;
+            margin: 32px 0;
+        }
+
+        .matrix-container {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .matrix-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+
+        .matrix-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 4px;
+        }
+
+        .matrix-cell {
+            background: #f3f4f6;
+            width: 36px;
+            height: 36px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Fira Code', monospace;
+            font-size: 12px;
+            color: #6b7280;
+        }
+
+        .matrix-cell.updating {
+            background: #dbeafe;
+            color: #3b82f6;
+            animation: cellPulse 0.5s ease;
+        }
+
+        .vector-display {
+            display: flex;
+            gap: 4px;
+            justify-content: center;
+        }
+
+        .formula-note {
+            font-size: 13px;
+            color: #6b7280;
+            margin-top: 10px;
+            font-family: 'Fira Code', monospace;
+        }
+
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+            margin: 32px 0;
+        }
+
+        .patient-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            text-align: left;
+        }
+
+        .patient-header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+
+        .patient-icon {
+            width: 50px;
+            height: 50px;
+            background: #f3f4f6;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .patient-name { font-weight: 700; color: #111827; font-size: 16px; }
+        .patient-features { font-size: 13px; color: #6b7280; }
+
+        .ranking-item {
+            background: #f3f4f6;
+            padding: 10px 14px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            animation: slideUp 0.4s ease backwards;
+        }
+
+        .ranking-item.top {
+            background: #fef3c7;
+            border: 2px solid #f59e0b;
+        }
+
+        .ranking-name { font-size: 14px; font-weight: 500; color: #374151; }
+        .ranking-score { font-family: 'Fira Code', monospace; font-size: 13px; color: #6b7280; }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin: 32px 0;
+        }
+
+        .summary-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .summary-icon {
+            width: 50px;
+            height: 50px;
+            margin: 0 auto 12px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .summary-title { font-size: 16px; font-weight: 700; color: #111827; margin-bottom: 8px; }
+        .summary-desc { font-size: 14px; color: #6b7280; line-height: 1.5; }
+
+        .formula-section {
+            background: #fff;
+            border-radius: 12px;
+            padding: 24px;
+            margin: 24px 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .formula {
+            font-family: 'Fira Code', monospace;
+            font-size: 18px;
+            color: #374151;
+            margin-bottom: 12px;
+        }
+
+        .formula-q { color: #f59e0b; font-weight: 700; }
+        .formula-confidence { color: #3b82f6; font-weight: 700; }
+
+        .final-message {
+            font-size: 28px;
+            font-weight: 700;
+            color: #111827;
+            margin: 24px 0;
+        }
+
+        .final-message strong { color: #7c3aed; }
+
+        .nav-controls {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 16px;
+            background: #fff;
+            padding: 12px 24px;
+            border-radius: 50px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            z-index: 100;
+        }
+
+        .nav-btn {
+            background: #7c3aed;
+            border: none;
+            color: white;
+            padding: 10px 24px;
+            border-radius: 50px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            font-size: 15px;
+        }
+
+        .nav-btn:hover:not(:disabled) { background: #6d28d9; }
+        .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .progress-dots {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .progress-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #d1d5db;
+        }
+
+        .progress-dot.active {
+            background: #7c3aed;
+            width: 24px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="scene active" id="scene0">
+            <h1 class="scene-title" style="font-size:32px;margin-bottom:8px;">📘 <strong>Linear UCB</strong></h1>
+            <p class="subtitle" style="font-size:16px;margin-bottom:20px;color:#1f2937;">Contextual bandit with linear reward model — personalizes decisions using patient features</p>
+            
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;flex:1;max-width:1150px;margin:0 auto;width:100%;">
+                <div style="background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.1);text-align:left;display:flex;flex-direction:column;">
+                    <div style="font-size:12px;font-weight:700;color:#7c3aed;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Core Principle</div>
+                    <div style="color:#1f2937;line-height:1.6;font-size:14px;margin-bottom:16px;">Model expected reward as <strong>linear function of context features</strong>. Same action → different rewards for different patients.</div>
+                    
+                    <div style="background:#f8fafc;border-radius:8px;padding:16px;border-left:4px solid #7c3aed;margin-bottom:16px;">
+                        <div style="font-family:'Fira Code',monospace;font-size:14px;color:#1f2937;">
+                            a* = argmax[<span style="color:#d97706;">θₐᵀx</span> + <span style="color:#7c3aed;">α</span><span style="color:#2563eb;">√(xᵀAₐ⁻¹x)</span>]
+                        </div>
+                        <div style="font-size:12px;color:#6b7280;margin-top:8px;">θₐ = Aₐ⁻¹bₐ (ridge regression)</div>
+                    </div>
+                    
+                    <div style="font-size:12px;font-weight:700;color:#7c3aed;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;">Parameter Updates</div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div style="background:#f3f4f6;padding:12px;border-radius:6px;font-family:'Fira Code',monospace;font-size:13px;color:#1f2937;">Aₐ ← Aₐ+xxᵀ</div>
+                        <div style="background:#f3f4f6;padding:12px;border-radius:6px;font-family:'Fira Code',monospace;font-size:13px;color:#1f2937;">bₐ ← bₐ+rx</div>
+                    </div>
+                </div>
+                
+                <div style="background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.1);text-align:left;display:flex;flex-direction:column;">
+                    <div style="font-size:12px;font-weight:700;color:#7c3aed;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Context Features (d=7)</div>
+                    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:16px;font-size:14px;color:#1f2937;line-height:1.6;">
+                        <div>• Glucose — Current level</div>
+                        <div>• Age, BMI — Demographics</div>
+                        <div>• BloodPressure, Insulin</div>
+                        <div>• InsulinResistance</div>
+                        <div>• ExerciseSensitivity</div>
+                    </div>
+                    
+                    <div style="font-size:12px;font-weight:700;color:#7c3aed;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;">Key Components</div>
+                    <div style="display:flex;flex-direction:column;gap:8px;">
+                        <span style="background:#fef3c7;color:#78350f;padding:10px 12px;border-radius:6px;font-size:13px;"><strong>θₐᵀx</strong> — Expected reward</span>
+                        <span style="background:#dbeafe;color:#1e3a8a;padding:10px 12px;border-radius:6px;font-size:13px;"><strong>√(xᵀA⁻¹x)</strong> — Uncertainty</span>
+                        <span style="background:#ede9fe;color:#5b21b6;padding:10px 12px;border-radius:6px;font-size:13px;"><strong>α</strong> — Exploration (default 1.0)</span>
+                    </div>
+                </div>
+                
+                <div style="background:#fff;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.1);text-align:left;display:flex;flex-direction:column;">
+                    <div style="font-size:12px;font-weight:700;color:#7c3aed;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Strengths</div>
+                    <div style="font-size:14px;color:#1f2937;line-height:1.8;margin-bottom:16px;">
+                        ✓ Leverages patient context<br>
+                        ✓ Personalizes recommendations<br>
+                        ✓ Generalizes to new patients<br>
+                        ✓ Best on diverse data
+                    </div>
+                    
+                    <div style="font-size:12px;font-weight:700;color:#7c3aed;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px;">Weaknesses</div>
+                    <div style="font-size:14px;color:#1f2937;line-height:1.8;margin-bottom:16px;">
+                        ✗ Higher computational cost O(Kd³)<br>
+                        ✗ Assumes linear reward model<br>
+                        ✗ Requires feature engineering
+                    </div>
+                    
+                    <div style="font-size:12px;font-weight:700;color:#7c3aed;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Use Cases</div>
+                    <div style="font-size:14px;color:#1f2937;">Personalized medicine, news recommendation, adaptive clinical trials</div>
+                </div>
+            </div>
+            
+            <p style="color:#4b5563;font-size:14px;margin-top:20px;">Click <strong style="color:#111827;">Next</strong> to see how context enables personalization →</p>
+        </div>
+
+        <div class="scene" id="scene1">
+            <h1 class="scene-title">Patient + Context Features</h1>
+            <p class="subtitle">Personalized decision-making starts with understanding the patient</p>
+            
+            <div class="patient-section">
+                <div class="avatar-area" id="avatarArea">
+                    <div class="avatar-center">👤</div>
+                </div>
+                <div class="context-card">
+                    <div class="context-title">Patient Context Vector</div>
+                    <div class="context-grid" id="contextValues"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="scene" id="scene2">
+            <h1 class="scene-title">Context → Predicted Rewards</h1>
+            <p class="subtitle">Each treatment receives context and produces a predicted reward with uncertainty.</p>
+            
+            <div class="context-pill">
+                <span class="pill-icon">📊</span>
+                <span class="pill-text">Patient Context Vector (x)</span>
+            </div>
+
+            <div class="treatments-grid" id="treatmentsGrid"></div>
+        </div>
+
+        <div class="scene" id="scene3">
+            <h1 class="scene-title">Learning: Matrix Updates</h1>
+            <p class="info-text">After selecting an action and observing reward, we update matrix A and vector b.</p>
+            <div class="matrix-section">
+                <div class="matrix-container">
+                    <div class="matrix-label">Matrix A (4×4)</div>
+                    <div class="matrix-grid" id="matrixA"></div>
+                    <p class="formula-note">A ← A + xxᵀ</p>
+                </div>
+                <div class="matrix-container">
+                    <div class="matrix-label">Vector b (4×1)</div>
+                    <div class="vector-display" id="vectorB"></div>
+                    <p class="formula-note">b ← b + rx</p>
+                </div>
+            </div>
+            <p class="info-text">These matrices estimate θ using: <strong style="color:#7c3aed;">θ = A⁻¹b</strong></p>
+        </div>
+
+        <div class="scene" id="scene4">
+            <h1 class="scene-title">Personalization in Action</h1>
+            <p class="info-text">Different patient contexts lead to different treatment rankings.</p>
+            <div class="comparison-grid">
+                <div class="patient-card">
+                    <div class="patient-header">
+                        <div class="patient-icon">👨</div>
+                        <div>
+                            <div class="patient-name">Patient A</div>
+                            <div class="patient-features">High glucose, Age 65, BMI 28</div>
+                        </div>
+                    </div>
+                    <div id="rankingA"></div>
+                </div>
+                <div class="patient-card">
+                    <div class="patient-header">
+                        <div class="patient-icon">👩</div>
+                        <div>
+                            <div class="patient-name">Patient B</div>
+                            <div class="patient-features">Normal glucose, Age 42, BMI 22</div>
+                        </div>
+                    </div>
+                    <div id="rankingB"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="scene" id="scene5">
+            <h1 class="scene-title">Linear UCB: The Complete Picture</h1>
+            <div class="summary-grid">
+                <div class="summary-card">
+                    <div class="summary-icon" style="background:#dbeafe;">📊</div>
+                    <div class="summary-title">Context</div>
+                    <div class="summary-desc">Patient features (x) personalize every decision</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-icon" style="background:#fef3c7;">🎯</div>
+                    <div class="summary-title">Prediction</div>
+                    <div class="summary-desc">Linear model θᵀx estimates expected reward</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-icon" style="background:#d1fae5;">🔍</div>
+                    <div class="summary-title">Confidence</div>
+                    <div class="summary-desc">Uncertainty bonus √(xᵀA⁻¹x) encourages exploration</div>
+                </div>
+            </div>
+            <div class="formula-section">
+                <div class="formula">UCB(a) = <span class="formula-q">θₐᵀx</span> + α<span class="formula-confidence">√(xᵀAₐ⁻¹x)</span></div>
+                <p class="info-text" style="margin:0;">Choose action with highest upper confidence bound</p>
+            </div>
+            <div class="final-message"><strong>Context + Confidence</strong> = Smarter Decisions</div>
+        </div>
+
+        <div class="nav-controls">
+            <button class="nav-btn" id="prevBtn" onclick="previousScene()">← Previous</button>
+            <div class="progress-dots" id="progressDots"></div>
+            <button class="nav-btn" id="nextBtn" onclick="nextScene()">Next →</button>
+        </div>
+    </div>
+
+    <script>
+        const FEATURES = [
+            { icon: '💊', label: 'Meds', angle: -90, value: 0.69 },
+            { icon: '🧬', label: 'History', angle: -38.5, value: 0.74 },
+            { icon: '🩸', label: 'Glucose', angle: 13, value: 0.85 },
+            { icon: '📅', label: 'Age', angle: 64.5, value: 0.65 },
+            { icon: '⚖️', label: 'BMI', angle: 116, value: 0.72 },
+            { icon: '🏃', label: 'Activity', angle: 167.5, value: 0.58 },
+            { icon: '❤️', label: 'BP', angle: 219, value: 0.78 }
+        ];
+
+        const TREATMENTS = [
+            { name: 'Insulin Therapy', reward: 7.8, confidence: 1.2 },
+            { name: 'Metformin', reward: 6.2, confidence: 2.0 },
+            { name: 'Diet Plan A', reward: 4.5, confidence: 3.8 },
+            { name: 'Diet Plan B', reward: 5.0, confidence: 3.2 },
+            { name: 'Exercise Program', reward: 3.8, confidence: 4.5 },
+            { name: 'Combination Rx', reward: 8.5, confidence: 0.9 }
+        ];
+
+        let currentScene = 0;
+        const totalScenes = 6;
+
+        function init() {
+            createFeatureOrbit();
+            createContextValues();
+            createTreatmentCards();
+            createMatrixVisuals();
+            createRankings();
+            createProgressDots();
+            startAnimations();
+        }
+
+        function startAnimations() {
+            if (currentScene === 2) animateScene2();
+            else if (currentScene === 3) animateMatrixUpdate();
+        }
+
+        function animateScene2() {
+            const cards = document.querySelectorAll('.treatment-card');
+            cards.forEach((card, i) => {
+                setTimeout(() => card.classList.add('show'), i * 120);
+            });
+        }
+
+        function animateMatrixUpdate() {
+            const cells = document.querySelectorAll('.matrix-cell');
+            let index = 0;
+            
+            function updateNext() {
+                if (index >= cells.length) {
+                    setTimeout(animateMatrixUpdate, 1500);
+                    return;
+                }
+                cells[index].classList.add('updating');
+                cells[index].textContent = (Math.random() * 3 + 2).toFixed(1);
+                setTimeout(() => {
+                    cells[index].classList.remove('updating');
+                    index++;
+                    setTimeout(updateNext, 80);
+                }, 400);
+            }
+            updateNext();
+        }
+
+        function createFeatureOrbit() {
+            const area = document.getElementById('avatarArea');
+            const radius = 140;
+            
+            FEATURES.forEach((f, index) => {
+                const angle = f.angle * Math.PI / 180;
+                const x = Math.cos(angle) * radius;
+                const y = Math.sin(angle) * radius;
+                
+                const bubble = document.createElement('div');
+                bubble.className = 'feature-bubble';
+                bubble.style.left = `calc(50% + ${x}px)`;
+                bubble.style.top = `calc(50% + ${y}px)`;
+                bubble.innerHTML = `<div class="feature-emoji">${f.icon}</div><div class="feature-label">${f.label}</div>`;
+                area.appendChild(bubble);
+                
+                setTimeout(() => bubble.classList.add('show'), 200 + index * 100);
+            });
+        }
+
+        function createContextValues() {
+            const container = document.getElementById('contextValues');
+            FEATURES.slice(0, 4).forEach((f, index) => {
+                const item = document.createElement('div');
+                item.className = 'context-item';
+                item.innerHTML = `<span class="context-label">${f.label}</span><span class="context-value">${f.value.toFixed(2)}</span>`;
+                container.appendChild(item);
+                
+                setTimeout(() => item.classList.add('show'), 1000 + index * 100);
+            });
+        }
+
+        function createTreatmentCards() {
+            const container = document.getElementById('treatmentsGrid');
+            const withUCB = TREATMENTS.map(t => ({ ...t, ucb: t.reward + t.confidence }));
+            const maxUCB = Math.max(...withUCB.map(t => t.ucb));
+            
+            withUCB.forEach(t => {
+                const card = document.createElement('div');
+                card.className = 'treatment-card' + (t.ucb === maxUCB ? ' selected' : '');
+                const rewardH = (t.reward / 10) * 120;
+                const confH = (t.confidence / 10) * 120;
+                
+                card.innerHTML = `
+                    <div class="treatment-name">${t.name}</div>
+                    <div class="reward-viz">
+                        <div class="bar-column">
+                            <div class="bar-value" style="color:#f59e0b;">${t.reward.toFixed(1)}</div>
+                            <div class="reward-bar" style="height:${rewardH}px"></div>
+                            <div class="bar-label-small">Reward</div>
+                        </div>
+                        <div class="bar-column">
+                            <div class="bar-value" style="color:#3b82f6;">+${t.confidence.toFixed(1)}</div>
+                            <div class="confidence-bar" style="height:${confH}px"></div>
+                            <div class="bar-label-small">Bonus</div>
+                        </div>
+                    </div>
+                    <div class="ucb-badge">
+                        <div class="ucb-value">${t.ucb.toFixed(1)}</div>
+                        <div class="ucb-label">= UCB Score</div>
+                    </div>
+                    <div class="micro-labels">
+                        <div class="micro-label"><div class="label-dot gold"></div>θᵀx (expected)</div>
+                        <div class="micro-label"><div class="label-dot blue"></div>α√(xᵀA⁻¹x)</div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function createMatrixVisuals() {
+            const matrixA = document.getElementById('matrixA');
+            for (let i = 0; i < 16; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'matrix-cell';
+                cell.textContent = (i % 5 === 0 ? (Math.random() * 2 + 3) : (Math.random() * 0.5)).toFixed(1);
+                matrixA.appendChild(cell);
+            }
+            
+            const vectorB = document.getElementById('vectorB');
+            for (let i = 0; i < 4; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'matrix-cell';
+                cell.textContent = (Math.random() * 5 + 2).toFixed(1);
+                vectorB.appendChild(cell);
+            }
+        }
+
+        function createRankings() {
+            const rankA = [{ name: 'Insulin Therapy', score: 8.9 }, { name: 'Combination Rx', score: 8.2 }, { name: 'Metformin', score: 7.5 }, { name: 'Diet Plan A', score: 6.8 }];
+            const rankB = [{ name: 'Exercise Program', score: 9.1 }, { name: 'Diet Plan B', score: 8.7 }, { name: 'Diet Plan A', score: 7.9 }, { name: 'Metformin', score: 6.5 }];
+            
+            createRankingList('rankingA', rankA);
+            createRankingList('rankingB', rankB);
+        }
+
+        function createRankingList(id, rankings) {
+            const container = document.getElementById(id);
+            rankings.forEach((r, i) => {
+                const item = document.createElement('div');
+                item.className = 'ranking-item' + (i === 0 ? ' top' : '');
+                item.style.animationDelay = `${i * 0.1}s`;
+                item.innerHTML = `<span class="ranking-name">${i + 1}. ${r.name}</span><span class="ranking-score">${r.score.toFixed(1)}</span>`;
+                container.appendChild(item);
+            });
+        }
+
+        function createProgressDots() {
+            const container = document.getElementById('progressDots');
+            for (let i = 0; i < totalScenes; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'progress-dot' + (i === currentScene ? ' active' : '');
+                container.appendChild(dot);
+            }
+        }
+
+        function nextScene() {
+            if (currentScene < totalScenes - 1) {
+                document.getElementById(`scene${currentScene}`).classList.remove('active');
+                currentScene++;
+                document.getElementById(`scene${currentScene}`).classList.add('active');
+                updateNavigation();
+                window.scrollTo(0, 0);
+                setTimeout(startAnimations, 100);
+            }
+        }
+
+        function previousScene() {
+            if (currentScene > 0) {
+                document.getElementById(`scene${currentScene}`).classList.remove('active');
+                currentScene--;
+                document.getElementById(`scene${currentScene}`).classList.add('active');
+                updateNavigation();
+                window.scrollTo(0, 0);
+                setTimeout(startAnimations, 100);
+            }
+        }
+
+        function updateNavigation() {
+            document.getElementById('prevBtn').disabled = currentScene === 0;
+            document.getElementById('nextBtn').disabled = currentScene === totalScenes - 1;
+            document.querySelectorAll('.progress-dot').forEach((d, i) => d.classList.toggle('active', i === currentScene));
+        }
+
+        window.addEventListener('load', () => { init(); updateNavigation(); });
+    </script>
+</body>
+</html>
