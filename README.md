@@ -1,47 +1,91 @@
-# ML Algorithm Visualizers
+<div align="center">
 
-> Interactive educational demos for multi-armed bandits, offline RL datasets, and hierarchical clustering.
+# 🎛️ ML Algorithm Visualizers
 
-## Demos
+### Interactive, browser-based explainers for the algorithms behind multi-armed bandits, offline reinforcement learning, and hierarchical clustering — no build step, no dependencies, just open and learn.
 
-| Demo | Path | Topic |
+[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](#)
+[![React](https://img.shields.io/badge/React_UMD-61DAFB?style=for-the-badge&logo=react&logoColor=black)](#)
+[![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)](#)
+[![No Build](https://img.shields.io/badge/No_Build-6_demos-4c1?style=for-the-badge)](#)
+
+**[Demos](#-demos) · [Run Locally](#-run-locally) · [Tech](#-technology) · [Standalone Versions](#-standalone-versions)**
+
+</div>
+
+<p align="center">
+  <img src=".github/assets/hero.png" alt="A montage of the four visualizers: epsilon-greedy, UCB1, offline RL dataset pipeline, and hierarchical clustering" width="880">
+</p>
+
+---
+
+## Overview
+
+Bandit and RL algorithms are easy to write down and hard to *feel*. This repo is a small collection of **interactive explainers** that make the intuition visible — exploration vs. exploitation, confidence bounds, contextual rewards, offline-RL data pipelines, and clustering linkage — each as a single self-contained HTML page you can open in any browser.
+
+## 🎮 Demos
+
+| Demo | Topic | Live |
 |---|---|---|
-| ε-Greedy | `bandits/epsilon-greedy/` | Exploration vs exploitation |
-| UCB1 | `bandits/ucb/` | Upper confidence bound |
-| Linear UCB | `bandits/linear-ucb/` | Contextual bandits |
-| Random Baseline | `bandits/random-baseline/` | Evaluation baseline |
-| Dataset Pipeline | `reinforcement-learning/dataset-pipeline/` | Offline RL from diabetes data |
-| Hierarchical Clustering | `clustering/hierarchical-linkage/` | Linkage methods + quiz |
+| **ε-Greedy** | Exploration vs. exploitation | [▶ open](https://dishasawantt.github.io/EpsilonGreedy/) |
+| **UCB1** | Upper confidence bound | [▶ open](https://dishasawantt.github.io/UCB/) |
+| **Linear UCB** | Contextual bandits | [▶ open](https://dishasawantt.github.io/LinearUCB/) |
+| **Random Baseline** | Evaluation lower bound | [▶ open](https://dishasawantt.github.io/RandomBaseline/) |
+| **Offline RL Dataset Pipeline** | Offline RL from diabetes data | [▶ open](https://dishasawantt.github.io/DatasetRL/) |
+| **Hierarchical Clustering** | Linkage methods + quiz | [▶ open](https://dishasawantt.github.io/Intra-cluster-distances-in-hierarchical-clustering/) |
 
-## Run Locally
+## 📂 Layout
 
-Open `index.html` in a browser, or serve with any static file server:
-
-```bash
-python -m http.server 8080
+```
+bandits/
+├── epsilon-greedy/       # ε-Greedy explainer
+├── ucb/                  # UCB1 explainer
+├── linear-ucb/           # Contextual (Linear UCB)
+└── random-baseline/      # Evaluation baseline
+reinforcement-learning/
+└── dataset-pipeline/     # Offline RL from a diabetes dataset (React UMD)
+clustering/
+└── hierarchical-linkage/ # Linkage methods + self-grading quiz
+index.html                # Hub landing page
 ```
 
-## Deploy
+## 🚀 Run Locally
 
-Host on GitHub Pages — push to `main` and enable Pages from root.
+Open `index.html` in a browser, or serve the folder:
 
-## Technology
+```bash
+git clone https://github.com/dishasawantt/ml-algorithm-visualizers.git
+cd ml-algorithm-visualizers
+python -m http.server 8080   # then open http://localhost:8080
+```
 
-Vanilla HTML/CSS/JavaScript and React (UMD) for the RL pipeline demo. No build step required.
+## 🧰 Technology
 
-## Consolidated From
+Vanilla **HTML / CSS / JavaScript**, with **React (UMD)** for the offline-RL pipeline demo. No build step, no package install.
 
-These standalone repos are archived; demos live in this monorepo:
+## 🔗 Standalone Versions
 
-| Archived repo | Path in this repo |
+Each demo is also deployed on its own as a standalone GitHub Pages site:
+
+| Standalone repo | Path in this monorepo |
 |---|---|
-| EpsilonGreedy | `bandits/epsilon-greedy/` |
-| UCB | `bandits/ucb/` |
-| LinearUCB | `bandits/linear-ucb/` |
-| RandomBaseline | `bandits/random-baseline/` |
-| DatasetRL | `reinforcement-learning/dataset-pipeline/` |
-| Intra-cluster-distances-in-hierarchical-clustering | `clustering/hierarchical-linkage/` |
+| [EpsilonGreedy](https://github.com/dishasawantt/EpsilonGreedy) | `bandits/epsilon-greedy/` |
+| [UCB](https://github.com/dishasawantt/UCB) | `bandits/ucb/` |
+| [LinearUCB](https://github.com/dishasawantt/LinearUCB) | `bandits/linear-ucb/` |
+| [RandomBaseline](https://github.com/dishasawantt/RandomBaseline) | `bandits/random-baseline/` |
+| [DatasetRL](https://github.com/dishasawantt/DatasetRL) | `reinforcement-learning/dataset-pipeline/` |
+| [Intra-cluster…](https://github.com/dishasawantt/Intra-cluster-distances-in-hierarchical-clustering) | `clustering/hierarchical-linkage/` |
 
-## Author
+---
 
-**Disha Sawant** — [GitHub](https://github.com/dishasawantt)
+<div align="center">
+
+### Disha Sawant
+**AI Application Engineer** · M.S. Computer Engineering @ SDSU
+
+[![Portfolio](https://img.shields.io/badge/Portfolio-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white)](https://dishasawantt.github.io/resume)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://linkedin.com/in/disha-sawant-7877b21b6)
+[![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/dishasawantt)
+[![Email](https://img.shields.io/badge/Email-EA4335?style=for-the-badge&logo=gmail&logoColor=white)](mailto:dishasawantt@gmail.com)
+
+</div>
